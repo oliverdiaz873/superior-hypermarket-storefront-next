@@ -1,0 +1,26 @@
+# Dependencias y artefactos de build (se regeneran dentro de la imagen)
+node_modules
+.next
+out
+dist
+build
+coverage
+test-results
+playwright-report
+tsconfig.tsbuildinfo
+
+# Control de versiones y logs
+.git
+.gitignore
+.github
+*.log
+npm-debug.log*
+
+# Entorno: nunca se copian secretos a la imagen
+.env
+.env.*
+!.env.example
+
+# Tests y documentación (no hacen falta para `next build`)
+e2e
+docs
