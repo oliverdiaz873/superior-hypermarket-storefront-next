@@ -4,7 +4,26 @@ import { IMAGE_REMOTE_PATTERNS } from './src/lib/image-remote-patterns.ts'
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
 
+/**
+ * Origen del backend para los rewrites de mismo origen.
+ *
+ * Los rewrites se compilan en `routes-manifest.json` durante `next build`, así
+ * que `API_URL` debe existir en build (en Docker: `http://api:3000/api`). El
+ * navegador solo ve rutas relativas (`/api`, `/uploads`) y nunca el hostname
+ * interno `api`.
+ */
+const API_ORIGIN = (() => {
+  try {
+    return new URL(process.env.API_URL ?? 'http://localhost:3000/api').origin
+  } catch {
+    return 'http://localhost:3000'
+  }
+})()
+
 const nextConfig: NextConfig = {
+  // `standalone` solo en la imagen Docker (`NEXT_OUTPUT=standalone`). En local
+  // el repo sigue usando `next start` (npm start), que no admite este modo.
+  output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   async redirects() {
     return [
       {
@@ -20,7 +39,10 @@ const nextConfig: NextConfig = {
     ]
   },
   async rewrites() {
-    return [{ source: '/uploads/:path*', destination: 'http://localhost:3000/uploads/:path*' }]
+    return [
+      { source: '/api/:path*', destination: `${API_ORIGIN}/api/:path*` },
+      { source: '/uploads/:path*', destination: `${API_ORIGIN}/uploads/:path*` },
+    ]
   },
   images: {
     remotePatterns: IMAGE_REMOTE_PATTERNS,
