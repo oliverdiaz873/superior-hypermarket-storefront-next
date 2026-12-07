@@ -28,13 +28,14 @@ storefront-next          storefront-angular         dashboard
                   Central E2E infrastructure for the ecosystem
 ```
 
-| Repository | Type | Technology | Purpose |
-|------------|------|------------|---------|
-| superior-hypermarket-api | Backend API | Express + MongoDB + JWT | Central system API |
-| superior-hypermarket-storefront-next | Customer Frontend | Next.js + React | Public storefront |
-| superior-hypermarket-storefront-angular | Customer Frontend | Angular | Alternative public storefront |
-| superior-hypermarket-dashboard | Admin Frontend | Angular + Material + NgRx Signals | Admin dashboard |
-| superior-hypermarket-e2e | E2E Harness | Playwright | Centralized end-to-end testing infrastructure |
+| Repository                              | Type              | Technology                                | Purpose                                       |
+| --------------------------------------- | ----------------- | ----------------------------------------- | --------------------------------------------- |
+| superior-hypermarket-api                | Backend API       | Express + MongoDB + JWT                   | Central system API                            |
+| superior-hypermarket-storefront-next    | Customer Frontend | Next.js + React                           | Public storefront                             |
+| superior-hypermarket-storefront-angular | Customer Frontend | Angular                                   | Alternative public storefront                 |
+| superior-hypermarket-dashboard          | Admin Frontend    | Angular + Material + NgRx Signals         | Admin dashboard                               |
+| superior-hypermarket-e2e                | E2E Harness       | Playwright                                | Centralized end-to-end testing infrastructure |
+| superior-hypermarket-infrastructure     | Infrastructure    | Documentation and future containerization | Shared infrastructure source of truth         |
 
 **Backend Dependency** — This application requires the backend repository
 `superior-hypermarket-api`, which provides the centralized REST API for the ecosystem.
@@ -48,6 +49,9 @@ exercising full flows (frontend → backend → persistence → dashboard) while
 centralizing fixtures, helpers, configuration, and E2E specs.
 
 [Centralized E2E Harness - superior-hypermarket-e2e](https://github.com/oliverdiaz873/superior-hypermarket-e2e)
+
+Infrastructure documentation and future containerization live in the independent
+[superior-hypermarket-infrastructure](https://github.com/oliverdiaz873/superior-hypermarket-infrastructure) repository.
 
 ```
 Storefronts (Next · Angular) · Admin Dashboard

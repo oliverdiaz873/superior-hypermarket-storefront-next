@@ -52,4 +52,47 @@ describe('IMAGE_REMOTE_PATTERNS (E231 next/image)', () => {
     const outside = new URL('http://localhost:3000/assets/x.png')
     expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, outside))).toBe(false)
   })
+
+  it('acepta URL prefirmada SigV4 path-style de Tigris (bucket privado)', () => {
+    const signed = new URL(
+      'https://t3.storage.dev/superior-hypermarket-storage/products/tablets/t.png' +
+        '?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=tid_x%2F20260615%2Fauto%2Fs3%2Faws4_request' +
+        '&X-Amz-Date=20260615T120000Z&X-Amz-Expires=604800&X-Amz-Signature=abc123&X-Amz-SignedHeaders=host',
+    )
+    expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, signed))).toBe(true)
+  })
+
+  it('acepta imagen de producto en Tigris path-style sin query', () => {
+    const plain = new URL(
+      'https://t3.storage.dev/superior-hypermarket-storage/products/bebidas/coca-cola.avif',
+    )
+    expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, plain))).toBe(true)
+  })
+
+  it('rechaza otros buckets y hosts ajenos en t3.storage.dev', () => {
+    const otherBucket = new URL('https://t3.storage.dev/other-bucket/products/x.png')
+    expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, otherBucket))).toBe(false)
+    const otherHost = new URL(
+      'https://evil-t3.storage.dev/superior-hypermarket-storage/products/x.png',
+    )
+    expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, otherHost))).toBe(false)
+    const otherTld = new URL(
+      'https://t3.storage.dev.evil.com/superior-hypermarket-storage/products/x.png',
+    )
+    expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, otherTld))).toBe(false)
+  })
+
+  it('rechaza el formato virtual-hosted legado del bucket', () => {
+    const virtualHosted = new URL(
+      'https://superior-hypermarket-storage.t3.storage.dev/products/bebidas/coca-cola.avif',
+    )
+    expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, virtualHosted))).toBe(false)
+  })
+
+  it('rechaza rutas fuera de /<bucket>/products/** en Tigris', () => {
+    const pending = new URL('https://t3.storage.dev/superior-hypermarket-storage/pending/tmp.png')
+    expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, pending))).toBe(false)
+    const root = new URL('https://t3.storage.dev/superior-hypermarket-storage/x.png')
+    expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, root))).toBe(false)
+  })
 })
