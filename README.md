@@ -6,27 +6,11 @@ Localized hypermarket storefront built with Next.js App Router, React, TypeScrip
 
 This repository is a **Customer Storefront** of the **Hipermercado Superior** ecosystem. It consumes the centralized REST API provided by the backend.
 
-```
-                    Hipermercado Superior Ecosystem
+The global production architecture of the ecosystem (Vercel, Render, MongoDB Atlas and Tigris) is maintained as the single source of truth in `superior-hypermarket-infrastructure`. The diagram below is the official view:
 
-        superior-hypermarket-api
-                         Express REST API
-                                  |
-        -----------------------------------------------------------------
-        |                           |                            |
-        |                           |                            |
-superior-hypermarket-    superior-hypermarket-      superior-hypermarket-
-storefront-next          storefront-angular         dashboard
+![Hipermercado Superior ecosystem deployment architecture diagram](https://raw.githubusercontent.com/oliverdiaz873/superior-hypermarket-infrastructure/main/docs/architecture/deployment-architecture.svg)
 
-   Next.js Storefront         Angular Storefront      Angular Admin Dashboard
-      (Customer App)            (Customer App)              (Admin App)
-                                  |
-                                  ▼
-                             MongoDB
-
-                  superior-hypermarket-e2e (Playwright)
-                  Central E2E infrastructure for the ecosystem
-```
+[Open the original diagram in the infrastructure repository](https://github.com/oliverdiaz873/superior-hypermarket-infrastructure/blob/main/docs/architecture/deployment-architecture.svg)
 
 | Repository                              | Type              | Technology                                | Purpose                                       |
 | --------------------------------------- | ----------------- | ----------------------------------------- | --------------------------------------------- |
