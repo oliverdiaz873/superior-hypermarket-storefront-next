@@ -120,9 +120,11 @@ describe('priceUtils · formatUnitLabel', () => {
     })
 
     it('quantity null → ""', () => {
-      expect(
-        formatUnitLabel(makeProduct({ unidad: 'kg', quantity: null as number | null }), 'es'),
-      ).toBe('')
+      const product = {
+        ...makeProduct({ unidad: 'kg' }),
+        quantity: null,
+      } as unknown as Product
+      expect(formatUnitLabel(product, 'es')).toBe('')
     })
   })
 })
@@ -154,7 +156,10 @@ describe('priceUtils · formatProductPrice', () => {
   })
 
   it('unidad con quantity null → "Precio: $100" (no trailing slash)', () => {
-    const product = makeProduct({ unidad: 'unidad', quantity: null as number | null, precio: 100 })
+    const product = {
+      ...makeProduct({ unidad: 'unidad', precio: 100 }),
+      quantity: null,
+    } as unknown as Product
     expect(formatProductPrice(product, { locale: 'es' })).toBe('Precio: $100')
   })
 

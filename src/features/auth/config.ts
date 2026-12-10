@@ -12,7 +12,17 @@ export const API_URL = (process.env.API_URL ?? 'http://localhost:3000/api').repl
 
 export const AUTH_COOKIE_MAX_AGE = 60 * 60 * 24 // 1 día (coincide con el backend)
 
-export const isSecureProduction = process.env.NODE_ENV === 'production'
+/**
+ * `AUTH_COOKIE_SECURE` (runtime, opcional) controla el flag `Secure` de la
+ * cookie httpOnly que Next replica en su dominio. Sin definir se mantiene el
+ * comportamiento histórico: segura solo con `NODE_ENV=production` (HTTPS).
+ * En el entorno HTTP local de Docker se fija a `false`; al desplegar con HTTPS
+ * basta con `true` o dejarla sin definir.
+ */
+export const isSecureProduction =
+  process.env.AUTH_COOKIE_SECURE !== undefined
+    ? process.env.AUTH_COOKIE_SECURE === 'true'
+    : process.env.NODE_ENV === 'production'
 
 /** URL por defecto tras iniciar sesión (o registrar). */
 export const DEFAULT_AUTH_REDIRECT = '/account'

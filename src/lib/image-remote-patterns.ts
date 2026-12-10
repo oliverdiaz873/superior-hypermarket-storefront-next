@@ -9,8 +9,10 @@
  *
  * Regla segura (F5.0): se declaran como OBJETO sin clave `search` (undefined →
  * cualquier query matchea), scoped a localhost/127.0.0.1:3000 `/uploads/**`.
- * No se abre ningún host de producción hasta que la base de storage (CDN o
- * bucket) quede fijada.
+ * Producción: bucket privado Tigris (`superior-hypermarket-storage`) — las URLs
+ * son GET prefirmadas SigV4 path-style (`https://t3.storage.dev/<bucket>/<key>`)
+ * servidas desde el endpoint compartido; el query firmado (`X-Amz-*`) matchea
+ * al no fijar `search`.
  */
 
 export interface ImageRemotePattern {
@@ -24,6 +26,11 @@ export interface ImageRemotePattern {
 export const IMAGE_REMOTE_PATTERNS: ImageRemotePattern[] = [
   { protocol: 'http', hostname: 'localhost', port: '3000', pathname: '/uploads/**' },
   { protocol: 'http', hostname: '127.0.0.1', port: '3000', pathname: '/uploads/**' },
+  {
+    protocol: 'https',
+    hostname: 't3.storage.dev',
+    pathname: '/superior-hypermarket-storage/products/**',
+  },
   // §15bis: imágenes de banners (`banners/...`) servidas como GET prefirmadas.
   {
     protocol: 'https',

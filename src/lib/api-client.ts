@@ -144,9 +144,29 @@ export class ApiRequestError extends Error {
 // Configuración
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') ?? 'http://localhost:3000/api'
+/**
+ * Base del backend con doble resolución:
+ * - Servidor (RSC, Server Actions, Route Handlers y Data Cache): `API_URL`,
+ *   que en Docker es el DNS interno `http://api:3000/api`. Es runtime y nunca
+ *   se expone al navegador.
+ * - Navegador: `NEXT_PUBLIC_API_URL`, inlinada durante el build. En Docker es
+ *   `/api` (mismo origen), de modo que Next actúa de proxy y no hay CORS ni
+ *   cookies repartidas entre hosts.
+ */
+const SERVER_API_BASE_URL =
+  process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000/api'
 
+const CLIENT_API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? '/api'
+
+export const API_BASE_URL = (
+  typeof window === 'undefined' ? SERVER_API_BASE_URL : CLIENT_API_BASE_URL
+).replace(/\/$/, '')
+
+/**
+ * Base pública opcional del storage (CDN). Solo se usa como referencia de
+ * despliegues externos: con el proxy same-origin de Next las imágenes de la
+ * API local se sirven como `/uploads/...` y no necesitan esta variable.
+ */
 export const STORAGE_PUBLIC_URL =
   process.env.NEXT_PUBLIC_STORAGE_PUBLIC_URL?.replace(/\/$/, '') ?? 'http://localhost:3000'
 
@@ -159,18 +179,25 @@ export const STORAGE_PUBLIC_URL =
  * - La API devuelve siempre una URL pública (`/uploads/...?v=` en dev,
  *   `https://cdn/...` en prod) o `null` — ver
  *   `superior-hypermarket-api/src/modules/products/presenters/product.presenter.ts`.
- * - URL absoluta (http/https/data:) y `/uploads/...` se usan tal cual
- *   (`/uploads/...` se hace absoluta con `STORAGE_PUBLIC_URL` para `next/image`).
+ * - Las URLs del storage local de la API (`http://localhost:3000/uploads/...`,
+ *   `http://127.0.0.1:3000/...` o `http://api:3000/...`) se normalizan a
+ *   `/uploads/...` (mismo origen). El navegador nunca resuelve `api` y el
+ *   optimizador de `next/image` las obtiene del propio Next, que las proxya al
+ *   backend con el rewrite.
+ * - El resto de URLs absolutas (CDN) y `/uploads/...` se dejan tal cual.
  * - No se hace conversión legacy `products/... -> /uploads/...` en el cliente;
  *   esa compatibilidad vive solo en la API.
  * - `?v=` se conserva si viene en la respuesta; jamás se versiona en el cliente.
  */
+const LOCAL_API_UPLOAD = /^https?:\/\/(?:localhost|127\.0\.0\.1|api)(?::\d+)?\/uploads\//i
+
 export function resolveApiImageUrl(image?: string | null): string | null {
   if (!image) return null
-  if (/^(https?:)?\/\//.test(image) || image.startsWith('data:')) {
-    return image
+  if (image.startsWith('data:')) return image
+  if (image.startsWith('/uploads/')) return image
+  if (LOCAL_API_UPLOAD.test(image)) {
+    return image.replace(/^https?:\/\/[^/]+/i, '')
   }
-  if (image.startsWith('/uploads/')) return `${STORAGE_PUBLIC_URL}${image}`
   return image
 }
 
@@ -294,9 +321,14 @@ export function mapApiCategoriesToCategories(apiCategories: ApiCategory[]): Cate
 export async function apiRequest<T>(
   path: string,
   params?: object,
-  init?: RequestInit & { next?: { revalidate?: number | false; tags?: string[] } }
+  init?: RequestInit & { next?: { revalidate?: number | false; tags?: string[] } },
 ): Promise<T> {
-  const url = new URL(`${API_BASE_URL}${path}`)
+  // En el navegador la base puede ser relativa (`/api`): se resuelve contra el
+  // origen actual. En el servidor `API_URL` es absoluta.
+  const url = new URL(
+    `${API_BASE_URL}${path}`,
+    typeof window === 'undefined' ? undefined : window.location.origin,
+  )
   if (params) {
     for (const [key, value] of Object.entries(params)) {
       if (value !== undefined && value !== null && value !== '') {
@@ -308,7 +340,10 @@ export async function apiRequest<T>(
   const fetchInit: RequestInit & { next?: { revalidate?: number | false; tags?: string[] } } = {
     ...(init?.next ? { next: init.next } : { cache: 'no-store' as const }),
     ...init,
-    headers: { Accept: 'application/json', ...(init?.headers as Record<string, string> | undefined) },
+    headers: {
+      Accept: 'application/json',
+      ...(init?.headers as Record<string, string> | undefined),
+    },
   }
   // Si se pasó next, aseguramos que no se envíe cache:'no-store' simultáneo
   if (init?.next && 'cache' in fetchInit) {
@@ -360,15 +395,26 @@ export function getProducts(query: ApiPaginationParams = {}): Promise<ApiCollect
 }
 
 export function getProduct(id: string, lang?: ApiLang): Promise<ApiEnvelope<ApiProduct>> {
-  return apiRequest<ApiEnvelope<ApiProduct>>(`/products/${encodeURIComponent(id)}`, { lang }, {
-    next: { revalidate: 60, tags: ['products', `product:${id}`, `product:${id}:${lang ?? 'all'}`] },
-  })
+  return apiRequest<ApiEnvelope<ApiProduct>>(
+    `/products/${encodeURIComponent(id)}`,
+    { lang },
+    {
+      next: {
+        revalidate: 60,
+        tags: ['products', `product:${id}`, `product:${id}:${lang ?? 'all'}`],
+      },
+    },
+  )
 }
 
 export function getOffers(lang?: ApiLang): Promise<ApiEnvelope<ApiOffer[]>> {
-  return apiRequest<ApiEnvelope<ApiOffer[]>>('/offers', { lang }, {
-    next: { revalidate: 60, tags: ['offers', `offers:${lang ?? 'all'}`] },
-  })
+  return apiRequest<ApiEnvelope<ApiOffer[]>>(
+    '/offers',
+    { lang },
+    {
+      next: { revalidate: 60, tags: ['offers', `offers:${lang ?? 'all'}`] },
+    },
+  )
 }
 
 /**
@@ -453,7 +499,7 @@ export async function fetchBanners(lang?: ApiLang): Promise<PublicBanner[]> {
 
 export function search(
   query: Pick<ApiPaginationParams, 'q' | 'category'>,
-  lang?: ApiLang
+  lang?: ApiLang,
 ): Promise<ApiEnvelope<ApiProduct[]>> {
   return apiRequest<ApiEnvelope<ApiProduct[]>>('/search', {
     q: query.q,
@@ -511,7 +557,11 @@ export async function fetchCategories(): Promise<Category[]> {
     const { data } = await getCategories()
     return mapApiCategoriesToCategories(data)
   } catch (error) {
-    console.error('[fetchCategories] failed to fetch categories from', `${API_BASE_URL}/categories`, error)
+    console.error(
+      '[fetchCategories] failed to fetch categories from',
+      `${API_BASE_URL}/categories`,
+      error,
+    )
     return []
   }
 }
@@ -521,7 +571,12 @@ export async function fetchCategories(): Promise<Category[]> {
  * del backend (GET /products?category=<slug>&page=N&limit=N). Usa el `total`
  * real del primer page para calcular los pages restantes.
  */
-export async function getAllCategoryProducts(category: string, limit = 100, lang?: ApiLang, subcategoryId?: string): Promise<ApiProduct[]> {
+export async function getAllCategoryProducts(
+  category: string,
+  limit = 100,
+  lang?: ApiLang,
+  subcategoryId?: string,
+): Promise<ApiProduct[]> {
   const first = await getProducts({ category, subcategoryId, page: 1, limit, lang })
   const total = first.pagination?.total ?? first.data.length
   const pages = Math.max(1, Math.ceil(total / limit))
@@ -529,8 +584,8 @@ export async function getAllCategoryProducts(category: string, limit = 100, lang
 
   const remaining = await Promise.all(
     Array.from({ length: pages - 1 }, (_, i) =>
-      getProducts({ category, subcategoryId, page: i + 2, limit, lang }).then((page) => page.data)
-    )
+      getProducts({ category, subcategoryId, page: i + 2, limit, lang }).then((page) => page.data),
+    ),
   )
   return [...first.data, ...remaining.flat()]
 }

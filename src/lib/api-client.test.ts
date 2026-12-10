@@ -12,7 +12,8 @@ import {
   ApiRequestError,
   apiRequest,
 } from './api-client'
-import type { ApiProduct } from './api-client'
+import type { ApiProduct, OfferProduct } from './api-client'
+import type { Product } from '@/types/product'
 
 const makeApiProduct = (overrides: Partial<ApiProduct> = {}): ApiProduct => ({
   id: 'prod_destacado',
@@ -46,10 +47,17 @@ describe('api-client · featured (E4.6)', () => {
   it('getProducts envía ?featured=true a /products', async () => {
     const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
     mockFetch.mockResolvedValue(
-      new Response(JSON.stringify({ success: true, data: [], pagination: { page: 1, limit: 100, total: 0, pages: 1 } }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      })
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: [],
+          pagination: { page: 1, limit: 100, total: 0, pages: 1 },
+        }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
     )
 
     await getProducts({ featured: true, limit: 100 })
@@ -63,10 +71,17 @@ describe('api-client · featured (E4.6)', () => {
   it('getProducts propaga ?lang= cuando se indica', async () => {
     const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
     mockFetch.mockResolvedValue(
-      new Response(JSON.stringify({ success: true, data: [], pagination: { page: 1, limit: 100, total: 0, pages: 1 } }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      })
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: [],
+          pagination: { page: 1, limit: 100, total: 0, pages: 1 },
+        }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
     )
 
     await getProducts({ featured: true, limit: 100, lang: 'en' })
@@ -84,8 +99,8 @@ describe('api-client · featured (E4.6)', () => {
           data: [makeApiProduct()],
           pagination: { page: 1, limit: 100, total: 1, pages: 1 },
         }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
     )
 
     await fetchFeaturedProducts('en')
@@ -104,12 +119,17 @@ describe('api-client · featured (E4.6)', () => {
           success: true,
           data: [
             makeApiProduct(),
-            makeApiProduct({ id: 'oculto', featured: true, status: 'inactive', isAvailable: false }),
+            makeApiProduct({
+              id: 'oculto',
+              featured: true,
+              status: 'inactive',
+              isAvailable: false,
+            }),
           ],
           pagination: { page: 1, limit: 100, total: 1, pages: 1 },
         }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
     )
 
     const featured = await fetchFeaturedProducts()
@@ -154,7 +174,7 @@ describe('api-client · product detail & category (E6.2.1 lang)', () => {
       new Response(JSON.stringify({ success: true, data: makeApiProduct() }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
-      })
+      }),
     )
 
     await getProduct('prod_destacado', 'en')
@@ -170,7 +190,7 @@ describe('api-client · product detail & category (E6.2.1 lang)', () => {
       new Response(JSON.stringify({ success: true, data: makeApiProduct() }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
-      })
+      }),
     )
 
     await getProduct('prod_destacado')
@@ -189,8 +209,8 @@ describe('api-client · product detail & category (E6.2.1 lang)', () => {
           data: [makeApiProduct()],
           pagination: { page: 1, limit: 100, total: 1, pages: 1 },
         }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
     )
 
     const result = await getAllCategoryProducts('granos', 100, 'en')
@@ -211,8 +231,8 @@ describe('api-client · product detail & category (E6.2.1 lang)', () => {
           data: [makeApiProduct()],
           pagination: { page: 1, limit: 100, total: 1, pages: 1 },
         }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
     )
 
     await getAllCategoryProducts('granos')
@@ -280,7 +300,9 @@ describe('api-client · offers detail bug (precio != discount)', () => {
     const mappedOffer = mapApiOfferToOfferProduct(apiOffer as never)
     // Simula la lógica corregida de product/[id]/page.tsx
     const offerMap = new Map([[mappedOffer.id, mappedOffer]])
-    let enriched = { ...mappedProduct }
+    let enriched: Product & Partial<Pick<OfferProduct, 'oldPrice' | 'discountPercentage'>> = {
+      ...mappedProduct,
+    }
     const productOffer = offerMap.get(enriched.id)
     if (productOffer) {
       enriched = {
@@ -296,7 +318,11 @@ describe('api-client · offers detail bug (precio != discount)', () => {
     expect(enriched.oldPrice).toBe('RD$ 300')
     expect(enriched.discountPercentage).toBe(67)
     // Sin la corrección, precio seguiría siendo 300 (bug)
-    const buggy = { ...mappedProduct, oldPrice: mappedOffer.oldPrice, discountPercentage: mappedOffer.discountPercentage } as typeof enriched
+    const buggy = {
+      ...mappedProduct,
+      oldPrice: mappedOffer.oldPrice,
+      discountPercentage: mappedOffer.discountPercentage,
+    } as typeof enriched
     expect(buggy.precio).toBe(300)
     expect(buggy.precio).not.toBe(100)
   })
@@ -330,8 +356,8 @@ describe('api-client · contact (E4.5)', () => {
             updatedAt: '2026-01-01T00:00:00.000Z',
           },
         }),
-        { status: 201, headers: { 'Content-Type': 'application/json' } }
-      )
+        { status: 201, headers: { 'Content-Type': 'application/json' } },
+      ),
     )
 
     const result = await sendContactMessage({
@@ -344,7 +370,11 @@ describe('api-client · contact (E4.5)', () => {
     expect(url).toContain('/api/contact')
     expect(init.method).toBe('POST')
     expect(init.body).toBe(
-      JSON.stringify({ name: 'Juan Pérez', email: 'juan@example.com', message: 'Consulta sobre un pedido' })
+      JSON.stringify({
+        name: 'Juan Pérez',
+        email: 'juan@example.com',
+        message: 'Consulta sobre un pedido',
+      }),
     )
     expect(result.id).toBe('cm_1')
     expect(result.status).toBe('pending')
@@ -354,101 +384,108 @@ describe('api-client · contact (E4.5)', () => {
     const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
     mockFetch.mockResolvedValue(
       new Response(
-        JSON.stringify({ success: false, message: 'Message must be between 10 and 500 characters', statusCode: 400 }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      )
+        JSON.stringify({
+          success: false,
+          message: 'Message must be between 10 and 500 characters',
+          statusCode: 400,
+        }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
+      ),
     )
 
     await expect(
-      sendContactMessage({ name: 'Juan', email: 'juan@example.com', message: 'corto' })
+      sendContactMessage({ name: 'Juan', email: 'juan@example.com', message: 'corto' }),
     ).rejects.toMatchObject({
       name: 'ApiRequestError',
       status: 400,
       message: 'Message must be between 10 and 500 characters',
-})
-})
-
-describe('api-client · apiRequest error handling', () => {
-  const originalFetch = global.fetch
-
-  beforeEach(() => {
-    global.fetch = jest.fn() as unknown as typeof fetch
+    })
   })
 
-  afterEach(() => {
-    global.fetch = originalFetch
-    jest.restoreAllMocks()
-  })
+  describe('api-client · apiRequest error handling', () => {
+    const originalFetch = global.fetch
 
-  it('lanza ApiRequestError con status 404 cuando la API devuelve 404', async () => {
-    const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
-    mockFetch.mockResolvedValue(
-      new Response(
-        JSON.stringify({ success: false, message: 'Product not found' }),
-        { status: 404, headers: { 'Content-Type': 'application/json' } }
-      )
-    )
-
-    await expect(apiRequest('/products/nonexistent')).rejects.toMatchObject({
-      name: 'ApiRequestError',
-      status: 404,
-      message: 'Product not found',
+    beforeEach(() => {
+      global.fetch = jest.fn() as unknown as typeof fetch
     })
 
-    const error = await apiRequest('/products/nonexistent').catch((e: unknown) => e)
-    expect(error).toBeInstanceOf(ApiRequestError)
-    expect((error as ApiRequestError).status).toBe(404)
-  })
+    afterEach(() => {
+      global.fetch = originalFetch
+      jest.restoreAllMocks()
+    })
 
-  it('lanza ApiRequestError con status 400 cuando la API devuelve 400', async () => {
-    const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
-    mockFetch.mockResolvedValue(
-      new Response(
-        JSON.stringify({ success: false, message: 'Invalid input' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
+    it('lanza ApiRequestError con status 404 cuando la API devuelve 404', async () => {
+      const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
+      mockFetch.mockResolvedValue(
+        new Response(JSON.stringify({ success: false, message: 'Product not found' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        }),
       )
-    )
 
-    const error = await apiRequest('/products').catch((e: unknown) => e)
-    expect(error).toBeInstanceOf(ApiRequestError)
-    expect((error as ApiRequestError).status).toBe(400)
-    expect((error as ApiRequestError).message).toBe('Invalid input')
-  })
+      await expect(apiRequest('/products/nonexistent')).rejects.toMatchObject({
+        name: 'ApiRequestError',
+        status: 404,
+        message: 'Product not found',
+      })
 
-  it('lanza ApiRequestError con status 500 cuando la API devuelve 500', async () => {
-    const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
-    mockFetch.mockResolvedValue(
-      new Response(
-        JSON.stringify({ success: false, message: 'Internal server error' }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
+      const error = await apiRequest('/products/nonexistent').catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(ApiRequestError)
+      expect((error as ApiRequestError).status).toBe(404)
+    })
+
+    it('lanza ApiRequestError con status 400 cuando la API devuelve 400', async () => {
+      const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
+      mockFetch.mockResolvedValue(
+        new Response(JSON.stringify({ success: false, message: 'Invalid input' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        }),
       )
-    )
 
-    const error = await apiRequest('/products').catch((e: unknown) => e)
-    expect(error).toBeInstanceOf(ApiRequestError)
-    expect((error as ApiRequestError).status).toBe(500)
+      const error = await apiRequest('/products').catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(ApiRequestError)
+      expect((error as ApiRequestError).status).toBe(400)
+      expect((error as ApiRequestError).message).toBe('Invalid input')
+    })
+
+    it('lanza ApiRequestError con status 500 cuando la API devuelve 500', async () => {
+      const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
+      mockFetch.mockResolvedValue(
+        new Response(JSON.stringify({ success: false, message: 'Internal server error' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+
+      const error = await apiRequest('/products').catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(ApiRequestError)
+      expect((error as ApiRequestError).status).toBe(500)
+    })
+
+    it('lanza ApiRequestError con mensaje vacío cuando el cuerpo no es JSON', async () => {
+      const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
+      mockFetch.mockResolvedValue(new Response('internal error', { status: 500 }))
+
+      const error = await apiRequest('/products').catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(ApiRequestError)
+      expect((error as ApiRequestError).status).toBe(500)
+      expect((error as ApiRequestError).message).toBe('')
+    })
   })
-
-  it('lanza ApiRequestError con mensaje vacío cuando el cuerpo no es JSON', async () => {
-    const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
-    mockFetch.mockResolvedValue(
-      new Response('internal error', { status: 500 })
-    )
-
-    const error = await apiRequest('/products').catch((e: unknown) => e)
-    expect(error).toBeInstanceOf(ApiRequestError)
-    expect((error as ApiRequestError).status).toBe(500)
-    expect((error as ApiRequestError).message).toBe('')
-  })
-})
 
   it('sendContactMessage expone status 429 para rate limit', async () => {
     const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
     mockFetch.mockResolvedValue(
       new Response(
-        JSON.stringify({ success: false, message: 'Too many messages, please try again later', statusCode: 429, code: 'RATE_LIMITED' }),
-        { status: 429, headers: { 'Content-Type': 'application/json' } }
-      )
+        JSON.stringify({
+          success: false,
+          message: 'Too many messages, please try again later',
+          statusCode: 429,
+          code: 'RATE_LIMITED',
+        }),
+        { status: 429, headers: { 'Content-Type': 'application/json' } },
+      ),
     )
 
     const error = await sendContactMessage({
@@ -463,9 +500,7 @@ describe('api-client · apiRequest error handling', () => {
 
   it('sendContactMessage no lanza mensaje del backend si el cuerpo no es JSON', async () => {
     const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
-    mockFetch.mockResolvedValue(
-      new Response('internal error', { status: 500 })
-    )
+    mockFetch.mockResolvedValue(new Response('internal error', { status: 500 }))
 
     const error = await sendContactMessage({
       name: 'Juan',
