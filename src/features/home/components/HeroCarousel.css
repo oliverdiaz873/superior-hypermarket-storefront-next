@@ -58,6 +58,13 @@
     will-change: transform;
 }
 
+/* picture es el contenedor directo del img: debe ocupar todo el banner */
+.banner picture {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
 /* Estilo para las imágenes individuales (banners) dentro del carrusel */
 .banner img {
     display: block;

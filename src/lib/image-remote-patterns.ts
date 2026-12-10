@@ -24,4 +24,10 @@ export interface ImageRemotePattern {
 export const IMAGE_REMOTE_PATTERNS: ImageRemotePattern[] = [
   { protocol: 'http', hostname: 'localhost', port: '3000', pathname: '/uploads/**' },
   { protocol: 'http', hostname: '127.0.0.1', port: '3000', pathname: '/uploads/**' },
+  // §15bis: imágenes de banners (`banners/...`) servidas como GET prefirmadas.
+  {
+    protocol: 'https',
+    hostname: 'superior-hypermarket-storage.t3.storage.dev',
+    pathname: '/banners/**',
+  },
 ]

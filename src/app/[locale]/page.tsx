@@ -4,7 +4,7 @@ import ProductCarouselSectionWithActions from './(shop)/_components/ProductCarou
 import AboutUs from '@/features/home/components/AboutUs';
 import CategoryBannersSection from '@/features/home/components/CategoryBannersSection';
 import { getTranslations, getLocale } from 'next-intl/server';
-import { fetchCategories, fetchOffers, fetchFeaturedProducts, type ApiLang } from '@/lib/api-client';
+import { fetchBanners, fetchCategories, fetchOffers, fetchFeaturedProducts, type ApiLang } from '@/lib/api-client';
 
 // Server-side Metadata generation using next-intl
 export async function generateMetadata(): Promise<Metadata> {
@@ -33,6 +33,8 @@ export default async function Home() {
     const offerProducts = await fetchOffers(locale);
     // E4.6: destacados reales desde GET /products?featured=true (sin IDs hardcodeados).
     const featuredProducts = await fetchFeaturedProducts(locale);
+    // §15bis: banners publicitarios desde el API (única fuente; [] → sin carrusel).
+    const banners = await fetchBanners(locale);
 
     const jsonLd = {
         '@context': 'https://schema.org',
@@ -73,7 +75,7 @@ export default async function Home() {
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
             />
-            <HeroCarousel />
+            {banners.length > 0 && <HeroCarousel banners={banners} />}
             
             <ProductCarouselSectionWithActions 
                 title={t('sections.offers')}
