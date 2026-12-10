@@ -31,6 +31,11 @@ export const IMAGE_REMOTE_PATTERNS: ImageRemotePattern[] = [
     hostname: 't3.storage.dev',
     pathname: '/superior-hypermarket-storage/products/**',
   },
+  {
+    protocol: 'https',
+    hostname: 't3.storage.dev',
+    pathname: '/superior-hypermarket-storage/banners/**',
+  },
   // §15bis: imágenes de banners (`banners/...`) servidas como GET prefirmadas.
   {
     protocol: 'https',

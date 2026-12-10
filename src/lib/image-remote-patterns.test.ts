@@ -107,6 +107,24 @@ describe('IMAGE_REMOTE_PATTERNS · banners (§15bis)', () => {
     expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, signed))).toBe(true)
   })
 
+  it('acepta URL prefirmada SigV4 path-style de banner en Tigris (/superior-hypermarket-storage/banners/**)', () => {
+    const signed = new URL(
+      'https://t3.storage.dev/superior-hypermarket-storage/banners/b1/uuid.jpeg' +
+        '?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=tid_x%2F20260615%2Fauto%2Fs3%2Faws4_request' +
+        '&X-Amz-Date=20260615T120000Z&X-Amz-Expires=604800&X-Amz-Signature=abc123&X-Amz-SignedHeaders=host',
+    )
+    expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, signed))).toBe(true)
+  })
+
+  it('rechaza rutas o hostnames no autorizados para banners', () => {
+    const evilHost = new URL(
+      'https://t3.storage.dev.evil.com/superior-hypermarket-storage/banners/b1/x.jpeg',
+    )
+    expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, evilHost))).toBe(false)
+    const otherBucket = new URL('https://t3.storage.dev/other-bucket/banners/b1/x.jpeg')
+    expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, otherBucket))).toBe(false)
+  })
+
   it('acepta /uploads/banners/** del storage local proxied', () => {
     const local = new URL('http://localhost:3000/uploads/banners/b1/uuid.webp')
     expect(IMAGE_REMOTE_PATTERNS.some((p) => matchRemotePattern(p, local))).toBe(true)
