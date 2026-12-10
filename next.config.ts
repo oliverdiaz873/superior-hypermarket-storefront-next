@@ -49,9 +49,12 @@ const nextConfig: NextConfig = {
     // Cache-bust de la API (`?v=<updatedAt>`). Sin `search` se acepta cualquier
     // query; sin `localPatterns` Next aplica `[{ pathname: '**', search: '' }]`
     // por defecto y rechaza las imágenes locales con query (E871).
-    // El segundo patrón restaura el default: imágenes locales estáticas
-    // (`/assets/**`, logos, banners) no llevan query y deben seguir permitidas.
-    localPatterns: [{ pathname: '/uploads/**' }, { pathname: '**', search: '' }],
+    // Se mantienen `/uploads/**`, `/assets/**` y el patrón por defecto sin query.
+    localPatterns: [
+      { pathname: '/uploads/**' },
+      { pathname: '/assets/**' },
+      { pathname: '**', search: '' },
+    ],
     // Next 16 bloquea por SSRF upstreams que resuelven a IP privada.
     // En dev el storage del backend es localhost, así que se permite solo en
     // desarrollo; en prod se exige CDN/bucket público y permanece prohibido.

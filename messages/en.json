@@ -780,7 +780,9 @@
       "alt_wine": "Premium wine selection",
       "prev": "Previous slide",
       "next": "Next slide",
-      "go_to": "Go to slide {index}"
+      "go_to": "Go to slide {index}",
+      "carousel": "Promotions carousel",
+      "slide_of": "Slide {current} of {total}"
     },
     "sections": {
       "offers": "Weekly Offers",

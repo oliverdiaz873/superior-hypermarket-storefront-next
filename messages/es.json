@@ -780,7 +780,9 @@
       "alt_wine": "Selección premium de vinos",
       "prev": "Imagen anterior",
       "next": "Siguiente imagen",
-      "go_to": "Ir a imagen {index}"
+      "go_to": "Ir a imagen {index}",
+      "carousel": "Carrusel de promociones",
+      "slide_of": "Diapositiva {current} de {total}"
     },
     "sections": {
       "offers": "Ofertas de la Semana",

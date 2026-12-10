@@ -54,6 +54,28 @@ export interface ApiOffer {
   unitQuantity?: number
 }
 
+/** Contrato §15bis: banner público de GET /api/banners. */
+export interface ApiBanner {
+  id: string
+  altText: string
+  linkUrl?: string
+  imageDesktopUrl: string | null
+  imageMobileUrl: string | null
+}
+
+/**
+ * Banner normalizado para el carrusel: `imageDesktopUrl` garantizada (los
+ * banners sin imagen resoluble se descartan) y `linkUrl` ya saneada
+ * (ruta interna `/...` o URL http(s); la API también lo valida).
+ */
+export interface PublicBanner {
+  id: string
+  altText: string
+  linkUrl?: string
+  imageDesktopUrl: string
+  imageMobileUrl: string | null
+}
+
 export interface ApiPagination {
   page: number
   limit: number
@@ -420,6 +442,57 @@ export async function fetchFeaturedProducts(lang?: ApiLang): Promise<Product[]> 
     const { data } = await getProducts({ featured: true, limit: 100, lang })
     return mapApiProductsToProducts(data)
   } catch {
+    return []
+  }
+}
+
+/**
+ * §15bis: banners publicables de GET /api/banners?lang=. Las URLs firmadas
+ * son deterministas ~6h y vigentes 7 días; el Data Cache revalida cada 300s
+ * (muy por debajo de la vigencia de la firma) con tags por idioma.
+ */
+export function getBanners(lang?: ApiLang): Promise<ApiEnvelope<ApiBanner[]>> {
+  return apiRequest<ApiEnvelope<ApiBanner[]>>('/banners', { lang }, {
+    next: { revalidate: 300, tags: ['banners', `banners:${lang ?? 'all'}`] },
+  })
+}
+
+/**
+ * linkUrl seguro para renderizar como navegación: ruta interna que no sea
+ * protocol-relative (`//...`) o URL absoluta http(s). La API ya rechaza
+ * javascript:/data:/etc.; esta comprobación es defensa en profundidad.
+ */
+const SAFE_BANNER_LINK = /^(\/(?!\/)|https?:\/\/)/i
+
+export function isSafeBannerLink(link: string | null | undefined): link is string {
+  return typeof link === 'string' && SAFE_BANNER_LINK.test(link)
+}
+
+/**
+ * Obtiene los banners de la API y los normaliza para el carrusel.
+ * Nunca lanza: si el backend no responde devuelve una lista vacía para que
+ * la Home degrade a "sin carrusel" en vez de romper el SSR. El error se
+ * loggea para observabilidad (no se silencia). No hay fallback hardcodeado.
+ */
+export async function fetchBanners(lang?: ApiLang): Promise<PublicBanner[]> {
+  try {
+    const { data } = await getBanners(lang)
+    return (data ?? [])
+      .map((banner): PublicBanner | null => {
+        const imageDesktopUrl = resolveApiImageUrl(banner.imageDesktopUrl)
+        if (!imageDesktopUrl) return null
+        const slide: PublicBanner = {
+          id: banner.id,
+          altText: banner.altText,
+          imageDesktopUrl,
+          imageMobileUrl: resolveApiImageUrl(banner.imageMobileUrl),
+        }
+        if (isSafeBannerLink(banner.linkUrl)) slide.linkUrl = banner.linkUrl
+        return slide
+      })
+      .filter((banner): banner is PublicBanner => banner !== null)
+  } catch (error) {
+    console.error('[fetchBanners] failed to fetch banners from', `${API_BASE_URL}/banners`, error)
     return []
   }
 }

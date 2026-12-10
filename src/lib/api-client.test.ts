@@ -4,6 +4,9 @@ import {
   getProduct,
   getAllCategoryProducts,
   fetchFeaturedProducts,
+  fetchBanners,
+  getBanners,
+  isSafeBannerLink,
   mapApiProductsToProducts,
   sendContactMessage,
   ApiRequestError,
@@ -507,5 +510,132 @@ describe('api-client · contact (E4.5)', () => {
 
     expect(error).toBeInstanceOf(ApiRequestError)
     expect((error as ApiRequestError).message).toBe('')
+  })
+})
+
+describe('api-client · banners (§15bis)', () => {
+  const originalFetch = global.fetch
+
+  const makeApiBanner = (overrides: Record<string, unknown> = {}) => ({
+    id: 'banner_1',
+    altText: 'Banner uno',
+    imageDesktopUrl: 'https://superior-hypermarket-storage.t3.storage.dev/banners/b1/d.webp',
+    imageMobileUrl: 'https://superior-hypermarket-storage.t3.storage.dev/banners/b1/m.webp',
+    ...overrides,
+  })
+
+  const okResponse = (data: unknown[]) =>
+    new Response(JSON.stringify({ success: true, data }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })
+
+  beforeEach(() => {
+    global.fetch = jest.fn() as unknown as typeof fetch
+  })
+
+  afterEach(() => {
+    global.fetch = originalFetch
+    jest.restoreAllMocks()
+  })
+
+  it('getBanners llama a /api/banners?lang= con revalidate 300 y tag banners', async () => {
+    const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
+    mockFetch.mockResolvedValue(okResponse([]))
+
+    await getBanners('en')
+
+    const [url, init] = mockFetch.mock.calls[0] as [URL, RequestInit & { next?: { revalidate?: number } }]
+    expect(url.href).toContain('/api/banners')
+    expect(url.searchParams.get('lang')).toBe('en')
+    expect(init.next?.revalidate).toBe(300)
+  })
+
+  it('fetchBanners devuelve los banners en el orden devuelto por la API', async () => {
+    const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
+    mockFetch.mockResolvedValue(
+      okResponse([makeApiBanner({ id: 'c' }), makeApiBanner({ id: 'a' }), makeApiBanner({ id: 'b' })])
+    )
+
+    const banners = await fetchBanners('es')
+
+    expect(banners.map((b) => b.id)).toEqual(['c', 'a', 'b'])
+    const [url] = mockFetch.mock.calls[0] as [URL]
+    expect(url.searchParams.get('lang')).toBe('es')
+  })
+
+  it('fetchBanners respeta altText, linkUrl e imageMobileUrl null', async () => {
+    const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
+    mockFetch.mockResolvedValue(
+      okResponse([makeApiBanner({ linkUrl: '/ofertas', imageMobileUrl: null })])
+    )
+
+    const [banner] = await fetchBanners()
+
+    expect(banner.altText).toBe('Banner uno')
+    expect(banner.linkUrl).toBe('/ofertas')
+    expect(banner.imageMobileUrl).toBeNull()
+    expect(banner.imageDesktopUrl).toContain('/banners/b1/d.webp')
+  })
+
+  it('fetchBanners descarta banners sin imagen desktop resoluble', async () => {
+    const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
+    mockFetch.mockResolvedValue(
+      okResponse([makeApiBanner({ id: 'bad', imageDesktopUrl: null }), makeApiBanner()])
+    )
+
+    const banners = await fetchBanners()
+
+    expect(banners).toHaveLength(1)
+    expect(banners[0].id).toBe('banner_1')
+  })
+
+  it('fetchBanners sanea linkUrl: conserva internos/http(s) y elimina javascript:/data:/protocol-relative', async () => {
+    const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
+    mockFetch.mockResolvedValue(
+      okResponse([
+        makeApiBanner({ id: 'ok1', linkUrl: '/categoria/ofertas' }),
+        makeApiBanner({ id: 'ok2', linkUrl: 'https://example.com/landing' }),
+        makeApiBanner({ id: 'bad1', linkUrl: 'javascript:alert(1)' }),
+        makeApiBanner({ id: 'bad2', linkUrl: 'data:text/html,x' }),
+        makeApiBanner({ id: 'bad3', linkUrl: '//evil.com/x' }),
+      ])
+    )
+
+    const banners = await fetchBanners()
+
+    expect(banners.find((b) => b.id === 'ok1')?.linkUrl).toBe('/categoria/ofertas')
+    expect(banners.find((b) => b.id === 'ok2')?.linkUrl).toBe('https://example.com/landing')
+    expect(banners.find((b) => b.id === 'bad1')?.linkUrl).toBeUndefined()
+    expect(banners.find((b) => b.id === 'bad2')?.linkUrl).toBeUndefined()
+    expect(banners.find((b) => b.id === 'bad3')?.linkUrl).toBeUndefined()
+  })
+
+  it('fetchBanners devuelve [] cuando la API responde data vacío (sin fallback)', async () => {
+    const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
+    mockFetch.mockResolvedValue(okResponse([]))
+
+    await expect(fetchBanners()).resolves.toEqual([])
+  })
+
+  it('fetchBanners degrada a [] y registra el error cuando la API falla (nunca lanza)', async () => {
+    const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
+    mockFetch.mockRejectedValue(new Error('network down'))
+
+    await expect(fetchBanners()).resolves.toEqual([])
+    expect(errorSpy).toHaveBeenCalled()
+  })
+
+  it('isSafeBannerLink valida rutas internas y http(s)', () => {
+    expect(isSafeBannerLink('/ofertas')).toBe(true)
+    expect(isSafeBannerLink('https://example.com')).toBe(true)
+    expect(isSafeBannerLink('http://example.com')).toBe(true)
+    expect(isSafeBannerLink('//evil.com')).toBe(false)
+    expect(isSafeBannerLink('javascript:alert(1)')).toBe(false)
+    expect(isSafeBannerLink('data:text/html,x')).toBe(false)
+    expect(isSafeBannerLink('')).toBe(false)
+    expect(isSafeBannerLink(undefined)).toBe(false)
+    expect(isSafeBannerLink(null)).toBe(false)
   })
 })
